@@ -72,6 +72,10 @@ public class Debt {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "resolved_at")
+    private Instant resolvedAt;
+
+
     @PrePersist
     public void prePersist() {
         if (this.id == null || this.id.isBlank()) {
@@ -139,4 +143,9 @@ public class Debt {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+    public Instant getResolvedAt() { return resolvedAt; }
+    public void setResolvedAt(Instant resolvedAt) { this.resolvedAt = resolvedAt; }
+
+    
 } 
