@@ -1,18 +1,22 @@
 package com.cleanstack.api.service;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+
 import com.cleanstack.api.dto.DebtRequest;
 import com.cleanstack.api.dto.DebtResponse;
 import com.cleanstack.api.exception.ResourceNotFoundException;
 import com.cleanstack.api.model.Assignee;
 import com.cleanstack.api.model.Debt;
 import com.cleanstack.api.repository.DebtRepository;
-import org.springframework.stereotype.Service;
-import java.util.ArrayList;
-import java.util.List;
 
 @Service
 public class DebtService {
 
+    private static final String STATUS_CONCLUIDA = "Concluída";
     private final DebtRepository repository;
 
     public DebtService(DebtRepository repository) {
@@ -28,25 +32,28 @@ public class DebtService {
 
     public DebtResponse create(DebtRequest req) {
         Debt debt = new Debt();
-        applyRequestToEntity(req, debt);
+        applyRequestToEntity(req, debt, null);
         return DebtResponse.fromEntity(repository.save(debt));
     }
 
     public DebtResponse update(String id, DebtRequest req) {
         Debt debt = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Dívida não encontrada"));
-        applyRequestToEntity(req, debt);
+        String previousStatus = debt.getStatus();
+        applyRequestToEntity(req, debt, previousStatus);
         return DebtResponse.fromEntity(repository.save(debt));
     }
 
     public DebtResponse updateStatus(String id, String newStatus) {
         Debt debt = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Dívida não encontrada"));
+        String previousStatus = debt.getStatus();
         debt.setStatus(newStatus);
+        updateResolvedAt(debt, previousStatus, newStatus);
         return DebtResponse.fromEntity(repository.save(debt));
     }
 
-    private void applyRequestToEntity(DebtRequest req, Debt debt) {
+    private void applyRequestToEntity(DebtRequest req, Debt debt, String previousStatus) {
         debt.setTitle(req.title());
         debt.setDescription(req.description());
         debt.setSystem(req.system());
@@ -59,12 +66,27 @@ public class DebtService {
             debt.setAssignee(null);
         }
 
-        debt.setStatus(req.status() != null && !req.status().isBlank() ? req.status() : "A fazer");
+        String targetStatus = (req.status() != null && !req.status().isBlank()) ? req.status() : "A fazer";
+        debt.setStatus(targetStatus);
+        updateResolvedAt(debt, previousStatus, targetStatus);
+
         debt.setFoundIn(req.foundIn());
         debt.setReferences(req.references() != null ? new ArrayList<>(req.references()) : new ArrayList<>());
         debt.setImpact(req.impact());
         debt.setRisk(req.risk());
         debt.setEffort(req.effort());
         debt.setScore(req.score());
+    }
+
+    private void updateResolvedAt(Debt debt, String previousStatus, String newStatus) {
+        boolean wasConcluida = STATUS_CONCLUIDA.equals(previousStatus);
+        boolean isConcluida = STATUS_CONCLUIDA.equals(newStatus);
+
+        if (!wasConcluida && isConcluida) {
+            debt.setResolvedAt(Instant.now());
+        } else if (wasConcluida && !isConcluida) {
+            debt.setResolvedAt(null);
+        }
+         
     }
 }
